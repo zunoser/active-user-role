@@ -32,8 +32,20 @@ async def all_history(
     for channel in channels:
         if not channel.permissions_for(guild.me).read_message_history:
             continue
-        async for message in channel.history(after=since, limit=None):
-            yield message
+        for attempt in range(3):
+            try:
+                messages = [
+                    message
+                    async for message in channel.history(after=since, limit=None)
+                ]
+            except discord.DiscordServerError:
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(2**attempt)
+            else:
+                for message in messages:
+                    yield message
+                break
 
 
 async def main() -> None:
